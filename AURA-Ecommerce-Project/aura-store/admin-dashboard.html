@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Dashboard — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="shell">
+  <div class="stats" id="stats"></div>
+  <div class="split">
+    <section class="glass panel"><h3>Revenue · last 7 days <small id="revTotal"></small></h3><div class="chart" id="chart"></div></section>
+    <section class="glass panel"><h3>Order status</h3><div id="statusList"></div></section>
+  </div>
+  <section class="glass panel"><h3>Recent orders <a class="btn ghost sm" href="admin-orders.html">View all</a></h3><div class="tbl-wrap" id="recent"></div></section>
+  <section class="glass panel"><h3>Products <small id="pCount"></small></h3><div class="tbl-wrap" id="products"></div></section>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id);
+  if (!A.adminShell('dash', 'Dashboard', 'Overview of your store performance', `<a class="btn primary" href="admin-add-product.html">${A.ICON.plus.replace('<svg', '<svg style="width:18px"')} Add product</a>`)) return;
+
+  function draw() {
+    const orders = A.orders(), products = A.products(), customers = A.users();
+    const live = orders.filter((o) => o.status !== 'Cancelled');
+    const revenue = live.reduce((s, o) => s + o.total, 0);
+    const S = [['Total revenue', A.money(revenue), 'rupee', '#e9c46f'], ['Total orders', orders.length, 'box', '#8b7cff'], ['Customers', customers.length, 'users', '#5eead4'], ['Products', products.length, 'grid', '#ff7ab6']];
+    $('stats').innerHTML = S.map(([l, v, ic, c]) => `<div class="glass stat" style="--c:${c}"><div class="si">${A.ICON[ic]}</div><b>${v}</b><span>${l}</span></div>`).join('');
+
+    // revenue chart (last 7 days)
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (6 - i)); return d; });
+    const vals = days.map((d) => live.filter((o) => { const t = new Date(o.date); t.setHours(0, 0, 0, 0); return +t === +d; }).reduce((s, o) => s + o.total, 0));
+    const max = Math.max(...vals, 1);
+    $('revTotal').textContent = A.money(vals.reduce((a, b) => a + b, 0)) + ' total';
+    $('chart').innerHTML = vals.map((v, i) => `<div class="bar" title="${A.money(v)}"><em>${v ? (v >= 1000 ? Math.round(v / 1000) + 'k' : v) : ''}</em><i style="height:${Math.max(v / max * 100, 2)}%;animation-delay:${i * 80}ms"></i><span>${days[i].toLocaleDateString('en-IN', { weekday: 'short' })}</span></div>`).join('');
+
+    const st = ['Placed', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
+    $('statusList').innerHTML = st.map((s) => { const n = orders.filter((o) => o.status === s).length; const pct = orders.length ? n / orders.length * 100 : 0;
+      return `<div style="margin-bottom:1rem"><div style="display:flex;justify-content:space-between;margin-bottom:.4rem">${A.statusBadge(s)}<b>${n}</b></div><div class="strength" style="margin:0"><i style="width:${pct}%;background:var(--grad)"></i></div></div>`; }).join('');
+
+    const rec = [...orders].sort((a, b) => b.date - a.date).slice(0, 5);
+    $('recent').innerHTML = `<table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Date</th><th>Status</th></tr></thead><tbody>${rec.map((o) => `<tr><td><b>${A.esc(o.id)}</b></td><td>${A.esc(o.userName)}</td><td>${o.items.reduce((s, i) => s + i.qty, 0)}</td><td>${A.money(o.total)}</td><td>${A.fmtDate(o.date)}</td><td>${A.statusBadge(o.status)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No orders yet</td></tr>'}</tbody></table>`;
+
+    $('pCount').textContent = products.length + ' items';
+    $('products').innerHTML = `<table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th style="text-align:right">Actions</th></tr></thead><tbody>${products.map((p) => `<tr><td><div class="cell-flex">${A.pimg(p)}<b style="font-weight:500">${A.esc(p.name)}</b></div></td><td>${A.esc(p.category)}</td><td>${A.money(p.price)}</td><td>${p.stock <= 0 ? '<span class="badge bad">Out of stock</span>' : p.stock <= 5 ? `<span class="badge warn">${p.stock} left</span>` : `<span class="badge ok">${p.stock}</span>`}</td><td style="text-align:right;white-space:nowrap"><a class="btn ghost sm" href="admin-add-product.html?edit=${A.esc(p.id)}">Edit</a> <button class="btn danger sm" data-del="${A.esc(p.id)}">Delete</button></td></tr>`).join('')}</tbody></table>`;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-del]'); if (!b) return; const p = A.product(b.dataset.del);
+    if (p && confirm(`Delete “${p.name}”? This cannot be undone.`)) { A.saveProducts(A.products().filter((x) => x.id !== p.id)); A.toast('Product deleted', p.name, 'info'); draw(); }
+  });
+  draw();
+});
+</script>
+</body>
+</html>

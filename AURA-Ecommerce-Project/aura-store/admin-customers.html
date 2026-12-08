@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customers — AURA Admin</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="shell">
+  <div class="stats" id="stats" style="grid-template-columns:repeat(3,1fr)"></div>
+  <div class="filters"><div class="search"><span id="sIco"></span><input id="q" type="search" placeholder="Search customers by name, email or phone…" aria-label="Search customers"></div></div>
+  <section class="glass panel"><div class="tbl-wrap" id="tbl"></div></section>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id);
+  if (!A.adminShell('customers', 'Customers', 'Everyone who has registered on AURA')) return;
+  $('sIco').innerHTML = A.ICON.search;
+  const orders = A.orders(), users = A.users();
+  const info = (u) => { const mine = orders.filter((o) => o.userId === u.id); return { n: mine.length, spent: mine.filter((o) => o.status !== 'Cancelled').reduce((s, o) => s + o.total, 0), last: mine.length ? Math.max(...mine.map((o) => o.date)) : null }; };
+  const buyers = users.filter((u) => info(u).n > 0).length;
+  $('stats').innerHTML = [['Total customers', users.length, 'users', '#5eead4'], ['Customers with orders', buyers, 'box', '#8b7cff'], ['New (last 7 days)', users.filter((u) => Date.now() - u.joined < 7 * A.DAY).length, 'trend', '#e9c46f']]
+    .map(([l, v, ic, c]) => `<div class="glass stat" style="--c:${c}"><div class="si">${A.ICON[ic]}</div><b>${v}</b><span>${l}</span></div>`).join('');
+
+  function draw() {
+    const t = $('q').value.trim().toLowerCase();
+    const list = users.filter((u) => !t || (u.name + u.email + u.phone).toLowerCase().includes(t)).sort((a, b) => b.joined - a.joined);
+    $('tbl').innerHTML = list.length ? `<table><thead><tr><th>Customer</th><th>Phone</th><th>Joined</th><th>Orders</th><th>Total spent</th><th>Last order</th></tr></thead><tbody>${list.map((u) => { const i = info(u);
+      return `<tr><td><div class="mini-profile"><span class="avatar">${A.esc(u.name[0].toUpperCase())}</span><div><b style="font-weight:500">${A.esc(u.name)}</b><small>${A.esc(u.email)}</small></div></div></td><td>${A.esc(u.phone)}</td><td>${A.fmtDate(u.joined)}</td><td>${i.n ? `<span class="badge gold">${i.n}</span>` : '<span class="muted">0</span>'}</td><td><b>${A.money(i.spent)}</b></td><td>${i.last ? A.fmtDate(i.last) : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table>` : `<div class="empty">${A.ICON.users}<p>No customers found.</p></div>`;
+  }
+  $('q').addEventListener('input', draw); draw();
+});
+</script>
+</body>
+</html>

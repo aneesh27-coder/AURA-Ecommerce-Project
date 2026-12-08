@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="container" style="padding-top:36px" id="main">
+  <div class="steps" id="steps"><span class="step done"><i>✓</i>Cart</span><span class="step-line"></span><span class="step done"><i>✓</i>Order details</span><span class="step-line"></span><span class="step now"><i>3</i>Payment</span><span class="step-line"></span><span class="step"><i>4</i>Done</span></div>
+  <div id="body"></div>
+</main>
+<div id="footer"></div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, body = document.getElementById('body');
+  const user = A.requireUser(); if (!user) return;
+  A.userNav('cart');
+  const items = A.cartDetailed(user.id);
+  let addr = null; try { addr = JSON.parse(sessionStorage.getItem('aura_checkout') || 'null'); } catch (e) { /* ignore */ }
+  if (!items.length) { location.replace('cart.html'); return; }
+  if (!addr) { location.replace('checkout.html'); return; }
+  const t = A.totals(items);
+
+  body.innerHTML = `
+    <h1 class="page-title h-serif">Payment</h1>
+    <p class="muted" style="margin-bottom:1.6rem">Review your order and confirm. You pay when it arrives.</p>
+    <div class="two-col">
+      <div style="display:grid;gap:1.4rem">
+        <section class="glass" style="padding:1.8rem">
+          <h3 class="h-serif" style="font-size:1.4rem;margin-bottom:1rem">Payment method</h3>
+          <div class="pay-option"><div class="pi">${A.ICON.cash}</div><div><b style="font-weight:500">Cash on Delivery</b><div class="muted" style="font-size:.86rem">Pay in cash when your order is delivered to you.</div></div><div class="tick">✓</div></div>
+          <div class="pay-option off" style="margin-top:.8rem"><div class="pi" style="background:var(--panel2);color:var(--muted)">${A.ICON.shield}</div><div><b style="font-weight:500">Card / UPI / Net banking</b><div class="muted" style="font-size:.86rem">Coming soon</div></div></div>
+        </section>
+        <section class="glass" style="padding:1.8rem">
+          <h3 class="h-serif" style="font-size:1.4rem;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center">Delivering to <a href="checkout.html" class="btn ghost sm">Edit</a></h3>
+          <div class="addr-box"><b>${A.esc(addr.name)}</b> · ${A.esc(addr.phone)}<br>${A.esc(addr.line)}<br>${A.esc(addr.city)} — ${A.esc(addr.pin)}</div>
+        </section>
+      </div>
+      <aside class="glass summary"><h3>Order summary</h3>
+        ${items.map((i) => `<div class="o-item">${A.pimg(i)}<div><b style="font-weight:500;font-size:.92rem">${A.esc(i.name)}</b><br><small>Qty ${i.qty}</small></div><b>${A.money(i.price * i.qty)}</b></div>`).join('')}
+        <div style="height:1px;background:var(--line);margin:.8rem 0"></div>
+        <div class="sum-row"><span>Subtotal</span><span>${A.money(t.subtotal)}</span></div>
+        <div class="sum-row"><span>Delivery</span><span>${t.shipping ? A.money(t.shipping) : '<b style="color:var(--ok);font-weight:500">FREE</b>'}</span></div>
+        <div class="sum-row total"><span>Amount payable</span><b>${A.money(t.total)}</b></div>
+        <button class="btn primary block" id="place" style="margin-top:1.2rem">Place order · ${A.money(t.total)}</button>
+        <a class="btn ghost block" href="checkout.html" style="margin-top:.7rem">← Back</a>
+      </aside>
+    </div>`;
+
+  let busy = false;
+  document.getElementById('place').addEventListener('click', (e) => {
+    if (busy) return; busy = true; const btn = e.currentTarget; btn.textContent = 'Placing your order…'; btn.disabled = true;
+    setTimeout(() => {
+      const r = A.placeOrder(user, addr);
+      if (!r.ok) { A.toast('Order failed', r.error, 'err'); btn.disabled = false; btn.textContent = 'Place order · ' + A.money(t.total); busy = false; if (/stock/.test(r.error)) setTimeout(() => (location.href = 'cart.html'), 1400); return; }
+      try { sessionStorage.removeItem('aura_checkout'); } catch (er) { /* ignore */ }
+      const o = r.order; const d = new Date(Date.now() + 4 * A.DAY).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+      document.getElementById('steps').innerHTML = '<span class="step done"><i>✓</i>Cart</span><span class="step-line"></span><span class="step done"><i>✓</i>Order details</span><span class="step-line"></span><span class="step done"><i>✓</i>Payment</span><span class="step-line"></span><span class="step done"><i>✓</i>Done</span>';
+      body.innerHTML = `<div class="glass success">
+        <svg class="check" viewBox="0 0 110 110"><circle cx="55" cy="55" r="48"/><path d="M33 57l16 16 29-33"/></svg>
+        <span class="eyebrow">Order confirmed</span>
+        <h1 class="h-serif" style="font-size:2.4rem;margin:.5rem 0">Thank you, ${A.esc(user.name.split(' ')[0])}!</h1>
+        <div class="alert info show" style="text-align:left;margin:1.2rem 0"><b>🔔 Notification:</b> Your order has been placed successfully. We'll notify you at every step.</div>
+        <div class="addr-box" style="text-align:left;margin-bottom:1.4rem">
+          <b>Order ID:</b> ${A.esc(o.id)}<br><b>Amount to pay on delivery:</b> ${A.money(o.total)}<br><b>Estimated delivery:</b> ${d}<br><b>Delivering to:</b> ${A.esc(o.address.name)}, ${A.esc(o.address.city)} — ${A.esc(o.address.pin)}</div>
+        <div style="display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap"><a class="btn primary" href="orders.html">View my orders</a><a class="btn ghost" href="dashboard.html">Continue shopping</a></div></div>`;
+      A.toast('Order placed successfully!', `${o.id} · ${A.money(o.total)} — pay on delivery`, 'ok');
+      A.confetti(); A.sfx('success'); A.refreshBadge(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 900);
+  });
+});
+</script>
+</body>
+</html>

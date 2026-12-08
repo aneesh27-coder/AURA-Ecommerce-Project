@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orders — AURA Admin</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="shell">
+  <div class="filters">
+    <div class="search"><span id="sIco"></span><input id="q" type="search" placeholder="Search by order ID, customer or city…" aria-label="Search orders"></div>
+    <select id="st" aria-label="Filter by status"><option value="">All statuses</option><option>Placed</option><option>Confirmed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select>
+  </div>
+  <section class="glass panel"><div class="tbl-wrap" id="tbl"></div></section>
+</div>
+<div class="modal-bg" id="modalBg"><div class="modal glass" id="modal" role="dialog" aria-modal="true"></div></div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id);
+  if (!A.adminShell('orders', 'Orders', 'View and manage every customer order')) return;
+  $('sIco').innerHTML = A.ICON.search;
+  const STATUS = ['Placed', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
+
+  function draw() {
+    const term = $('q').value.trim().toLowerCase(), sf = $('st').value;
+    const list = A.orders().filter((o) => (!sf || o.status === sf) && (!term || (o.id + o.userName + o.userEmail + o.address.city).toLowerCase().includes(term))).sort((a, b) => b.date - a.date);
+    $('tbl').innerHTML = list.length ? `<table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Date</th><th>Status</th><th></th></tr></thead><tbody>${list.map((o) => `<tr>
+      <td><b>${A.esc(o.id)}</b></td>
+      <td>${A.esc(o.userName)}<br><small class="muted">${A.esc(o.address.city)}</small></td>
+      <td>${o.items.map((i) => `${A.esc(i.name.split(' ').slice(0, 2).join(' '))} ×${i.qty}`).join('<br>')}</td>
+      <td><b>${A.money(o.total)}</b></td><td><span class="badge info">COD</span></td><td>${A.fmtDate(o.date)}</td>
+      <td><select class="status-select" data-id="${A.esc(o.id)}" aria-label="Order status">${STATUS.map((s) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+      <td><button class="btn ghost sm" data-view="${A.esc(o.id)}">Details</button></td></tr>`).join('')}</tbody></table>` : `<div class="empty">${A.ICON.box}<p>No orders match your filters.</p></div>`;
+  }
+  $('q').addEventListener('input', draw); $('st').addEventListener('change', draw);
+  document.addEventListener('change', (e) => { const s = e.target.closest('.status-select'); if (!s) return; A.setStatus(s.dataset.id, s.value); A.toast('Status updated', `${s.dataset.id} → ${s.value}`, 'ok'); A.sfx('add'); });
+  const close = () => $('modalBg').classList.remove('open');
+  $('modalBg').addEventListener('click', (e) => { if (e.target === $('modalBg') || e.target.closest('.x')) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]'); if (!b) return; const o = A.orders().find((x) => x.id === b.dataset.view); if (!o) return;
+    $('modal').innerHTML = `<h3>${A.esc(o.id)} <button class="x" aria-label="Close">×</button></h3>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-bottom:1rem">${A.statusBadge(o.status)}<span class="muted">${A.fmtDate(o.date, true)}</span></div>
+      <div class="addr-box" style="margin-bottom:1rem"><b>${A.esc(o.address.name)}</b> · ${A.esc(o.address.phone)}<br>${A.esc(o.userEmail)}<br>${A.esc(o.address.line)}, ${A.esc(o.address.city)} — ${A.esc(o.address.pin)}</div>
+      ${o.items.map((i) => `<div class="o-item">${A.pimg(i)}<div><b style="font-weight:500">${A.esc(i.name)}</b><br><small>Qty ${i.qty} × ${A.money(i.price)}</small></div><b>${A.money(i.price * i.qty)}</b></div>`).join('')}
+      <div style="height:1px;background:var(--line);margin:.8rem 0"></div>
+      <div class="sum-row"><span>Subtotal</span><span>${A.money(o.subtotal)}</span></div><div class="sum-row"><span>Delivery</span><span>${o.shipping ? A.money(o.shipping) : 'FREE'}</span></div>
+      <div class="sum-row total"><span>Total · ${A.esc(o.payment)}</span><b>${A.money(o.total)}</b></div>`;
+    $('modalBg').classList.add('open');
+  });
+  draw();
+});
+</script>
+</body>
+</html>

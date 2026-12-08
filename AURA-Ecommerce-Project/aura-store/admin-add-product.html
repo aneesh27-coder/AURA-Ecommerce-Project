@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add Product — AURA Admin</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="shell">
+  <div class="split" style="grid-template-columns:1.5fr 1fr">
+    <form class="glass panel" id="form" novalidate>
+      <div class="alert" id="alert" role="alert"></div>
+      <div class="field"><label for="name">Product name</label><input id="name" placeholder="e.g. Aurora Pro Wireless Headphones"><div class="msg"></div></div>
+      <div class="row2">
+        <div class="field"><label for="category">Category</label><input id="category" list="cats" placeholder="e.g. Audio"><datalist id="cats"></datalist><div class="msg"></div></div>
+        <div class="field"><label for="stock">Stock quantity</label><input id="stock" type="number" min="0" step="1" placeholder="e.g. 25"><div class="msg"></div></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="price">Selling price (₹)</label><input id="price" type="number" min="1" step="1" placeholder="e.g. 4999"><div class="msg"></div></div>
+        <div class="field"><label for="mrp">MRP (₹) — optional</label><input id="mrp" type="number" min="0" step="1" placeholder="e.g. 6999"><div class="msg"></div></div>
+      </div>
+      <div class="field"><label for="desc">Description</label><textarea id="desc" placeholder="Describe the product — materials, features, why customers will love it."></textarea><div class="msg"></div></div>
+      <div class="field"><label for="specs">Specifications — optional (one per line, “Key: Value”)</label><textarea id="specs" style="min-height:80px" placeholder="Battery: 40 hours&#10;Weight: 250 g"></textarea></div>
+      <div class="field"><label>Product artwork</label><div class="art-pick" id="artPick"></div></div>
+      <div class="field"><label for="hue">Theme colour</label><input id="hue" type="range" class="range" min="0" max="360" value="260"></div>
+      <div class="field"><label>Product photo — optional (overrides artwork)</label>
+        <label class="dropzone" id="drop"><input type="file" id="file" accept="image/*"><span id="dropTxt">Click to upload an image (max 1.5 MB)</span></label></div>
+      <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:.6rem"><button class="btn primary" type="submit" id="save">Add product</button><a class="btn ghost" href="admin-dashboard.html">Cancel</a></div>
+    </form>
+    <aside><div class="preview-wrap"><p class="eyebrow" style="margin-bottom:.8rem">Live preview</p><div id="preview" style="max-width:320px"></div></div></aside>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id);
+  const editId = new URLSearchParams(location.search).get('edit');
+  const existing = editId ? A.product(editId) : null;
+  if (!A.adminShell('add', existing ? 'Edit product' : 'Add product', existing ? 'Update product details' : 'Create a new product for the store')) return;
+  // elements were re-rendered by shell, so query again
+  const st = { art: existing ? existing.art : 'headphones', img: existing ? existing.img || '' : '' };
+  $('cats').innerHTML = A.categories().filter((c) => c !== 'All').map((c) => `<option value="${A.esc(c)}">`).join('');
+  $('artPick').innerHTML = A.ART_TYPES.map((t) => `<button type="button" data-t="${t}" class="${t === st.art ? 'on' : ''}" title="${t}">${A.artSvg(t)}</button>`).join('');
+  $('artPick').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; st.art = b.dataset.t; $('artPick').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); preview(); });
+
+  if (existing) {
+    ['name', 'category', 'stock', 'price', 'mrp', 'desc', 'hue'].forEach((k) => { $(k).value = existing[k] ?? ''; });
+    $('specs').value = Object.entries(existing.specs || {}).map(([k, v]) => `${k}: ${v}`).join('\n');
+    $('save').textContent = 'Save changes'; if (existing.img) $('dropTxt').textContent = 'Photo attached — click to replace';
+  }
+
+  function current() {
+    return { name: $('name').value.trim() || 'Your product name', category: $('category').value.trim() || 'Category', price: +$('price').value || 0, mrp: +$('mrp').value || 0, stock: +$('stock').value || 0, art: st.art, hue: +$('hue').value, img: st.img, rating: existing ? existing.rating : 4.5, reviews: existing ? existing.reviews : 0, id: 'preview' };
+  }
+  function preview() { $('preview').innerHTML = A.card(current(), 0).replace(/href="[^"]*"/g, 'href="#"').replace(/data-add="[^"]*"/, 'tabindex="-1"'); $('preview').querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => e.preventDefault())); }
+  ['name', 'category', 'price', 'mrp', 'stock', 'hue'].forEach((k) => $(k).addEventListener('input', preview));
+  preview();
+
+  $('file').addEventListener('change', (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!f.type.startsWith('image/')) { A.toast('Invalid file', 'Please choose an image.', 'err'); return; }
+    if (f.size > 1.5 * 1024 * 1024) { A.toast('Image too large', 'Please choose an image under 1.5 MB.', 'err'); return; }
+    const r = new FileReader(); r.onload = () => { st.img = r.result; $('dropTxt').textContent = '✓ ' + f.name; preview(); }; r.readAsDataURL(f);
+  });
+
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault(); let ok = true;
+    const f = ['name', 'category', 'stock', 'price', 'mrp', 'desc'].reduce((o, k) => ((o[k] = $(k)), o), {});
+    Object.values(f).forEach((el) => A.fieldErr(el, ''));
+    const bad = (el, m) => { A.fieldErr(el, m); ok = false; };
+    if (f.name.value.trim().length < 3) bad(f.name, 'Enter a product name (min 3 characters).');
+    if (!f.category.value.trim()) bad(f.category, 'Enter or choose a category.');
+    if (f.stock.value === '' || +f.stock.value < 0 || !Number.isInteger(+f.stock.value)) bad(f.stock, 'Enter a valid stock quantity.');
+    if (!(+f.price.value > 0)) bad(f.price, 'Enter a valid price.');
+    if (f.mrp.value && +f.mrp.value < +f.price.value) bad(f.mrp, 'MRP must be greater than or equal to the selling price.');
+    if (f.desc.value.trim().length < 10) bad(f.desc, 'Add a short description (min 10 characters).');
+    if (!ok) { A.toast('Please fix the errors', 'Some fields need your attention.', 'err'); return; }
+    const specs = {}; $('specs').value.split('\n').forEach((l) => { const i = l.indexOf(':'); if (i > 0 && l.slice(i + 1).trim()) specs[l.slice(0, i).trim()] = l.slice(i + 1).trim(); });
+    const c = current(); const list = A.products();
+    const rec = { id: existing ? existing.id : 'p' + Date.now().toString(36), name: f.name.value.trim(), category: f.category.value.trim(), price: +f.price.value, mrp: +f.mrp.value || +f.price.value, stock: +f.stock.value, art: c.art, hue: c.hue, img: st.img, rating: existing ? existing.rating : 4.5, reviews: existing ? existing.reviews : 0, desc: f.desc.value.trim(), specs };
+    if (existing) list[list.findIndex((p) => p.id === existing.id)] = rec; else list.unshift(rec);
+    if (!A.saveProducts(list)) { A.toast('Storage full', 'Try a smaller image.', 'err'); return; }
+    A.toast(existing ? 'Product updated' : 'Product added', rec.name, 'ok'); A.sfx('success');
+    setTimeout(() => (location.href = 'admin-dashboard.html'), 900);
+  });
+});
+</script>
+</body>
+</html>

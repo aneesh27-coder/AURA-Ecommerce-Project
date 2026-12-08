@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Login — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="auth">
+  <aside class="auth-art">
+    <a class="logo" href="index.html"><span class="mark">✦</span>AURA</a>
+    <div>
+      <span class="eyebrow">Welcome back</span>
+      <h2>Good to see you <em class="gold-text">again</em>.</h2>
+      <ul class="auth-perks"><li>Pick up right where you left off</li><li>Your cart is saved for you</li><li>Track and manage your orders</li></ul>
+    </div>
+    <span class="muted" style="font-size:.85rem">© AURA Store</span>
+    <div class="orbit"></div><div class="orbit o2"></div>
+  </aside>
+
+  <div class="auth-form-wrap">
+    <form class="auth-card glass" id="loginForm" novalidate>
+      <h1>Login</h1>
+      <p class="sub">Sign in to continue shopping.</p>
+      <div class="alert" id="alert" role="alert"></div>
+
+      <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"><div class="msg"></div></div>
+      <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" autocomplete="current-password" placeholder="Your password"><button></button></div><div class="msg"></div></div>
+
+      <button class="btn primary block" type="submit">Login</button>
+      <p class="auth-foot">New to AURA? <a href="register.html">Create an account</a></p>
+      <div class="hint"><b>Demo account</b> — email <code>demo@aura.com</code> · password <code>demo123</code>
+        <br><a href="#" id="fill" style="color:var(--gold);text-decoration:underline">Fill demo credentials</a> &nbsp;·&nbsp; <a href="admin-login.html" style="color:var(--gold);text-decoration:underline">Admin login →</a></div>
+    </form>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+  const al = $('alert');
+  if (A.currentUser()) location.replace('dashboard.html');
+  if (q.get('out')) { al.className = 'alert show ok'; al.textContent = 'You have been logged out successfully.'; }
+  else if (q.get('need')) { al.className = 'alert show info'; al.textContent = 'Please log in to continue.'; }
+  A.pwToggle();
+  $('fill').onclick = (e) => { e.preventDefault(); $('email').value = 'demo@aura.com'; $('password').value = 'demo123'; };
+  $('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault(); const em = $('email'), pw = $('password'); let ok = true;
+    A.fieldErr(em, ''); A.fieldErr(pw, '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em.value.trim())) { A.fieldErr(em, 'Enter a valid email address.'); ok = false; }
+    if (!pw.value) { A.fieldErr(pw, 'Please enter your password.'); ok = false; }
+    if (!ok) return;
+    const r = A.login(em.value, pw.value);
+    if (!r.ok) { al.className = 'alert show err'; al.textContent = r.error; return; }
+    A.toast('Welcome back', 'Hello, ' + r.user.name.split(' ')[0] + '!', 'ok'); A.sfx('success');
+    setTimeout(() => (location.href = 'dashboard.html'), 700);
+  });
+});
+</script>
+</body>
+</html>

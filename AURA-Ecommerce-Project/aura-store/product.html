@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Product — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="container" style="padding-top:36px" id="main"></main>
+<div id="footer"></div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, main = document.getElementById('main');
+  const user = A.requireUser(); if (!user) return;
+  A.userNav('shop');
+  const id = new URLSearchParams(location.search).get('id'); const p = A.product(id);
+  if (!p) { main.innerHTML = `<div class="empty glass">${A.ICON.box}<h2 class="h-serif">Product not found</h2><p style="margin:.6rem 0 1.4rem">This product may have been removed.</p><a class="btn primary" href="dashboard.html">Back to shop</a></div>`; return; }
+  document.title = p.name + ' — AURA';
+  const off = p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0;
+  const stock = p.stock <= 0 ? '<span class="badge bad">Out of stock</span>' : p.stock <= 5 ? `<span class="badge warn">Hurry — only ${p.stock} left</span>` : '<span class="badge ok">In stock</span>';
+  const specs = Object.entries(p.specs || {}).map(([k, v]) => `<div class="spec"><span>${A.esc(k)}</span>${A.esc(v)}</div>`).join('');
+  let qty = 1;
+  main.innerHTML = `
+    <div class="crumbs"><a href="dashboard.html">Shop</a> / <a href="dashboard.html" id="catLink">${A.esc(p.category)}</a> / ${A.esc(p.name)}</div>
+    <div class="detail">
+      ${A.pimg(p, off ? `<span class="badge gold">−${off}% OFF</span>` : '')}
+      <div>
+        <span class="eyebrow">${A.esc(p.category)}</span>
+        <h1>${A.esc(p.name)}</h1>
+        <div class="rating"><i>${A.stars(p.rating || 4)}</i> ${p.rating || '4.0'} · ${(p.reviews || 0).toLocaleString('en-IN')} reviews &nbsp; ${stock}</div>
+        <div style="margin-top:1.2rem"><span class="price">${A.money(p.price)}${off ? `<s>${A.money(p.mrp)}</s>` : ''}</span></div>
+        <p class="desc">${A.esc(p.desc || 'A premium product from the AURA collection.')}</p>
+        ${specs ? `<div class="specs">${specs}</div>` : ''}
+        <div class="buy-row">
+          <div class="qty"><button id="minus" aria-label="Decrease quantity">−</button><span id="q">1</span><button id="plus" aria-label="Increase quantity">+</button></div>
+          <button class="btn primary" id="addBtn" ${p.stock <= 0 ? 'disabled' : ''}>${A.ICON.cart.replace('<svg', '<svg style="width:19px"')} Add to cart</button>
+          <button class="btn ghost" id="buyBtn" ${p.stock <= 0 ? 'disabled' : ''}>Buy now</button>
+        </div>
+        <div class="assure"><span>Cash on delivery</span><span>7-day easy returns</span><span>Genuine product</span></div>
+      </div>
+    </div>
+    <section style="margin-top:4rem"><h2 class="h-serif page-title" style="font-size:2rem;margin-bottom:1.4rem">You may also like</h2><div class="grid" id="related"></div></section>`;
+
+  const q = document.getElementById('q');
+  document.getElementById('plus').onclick = () => { if (qty < p.stock) q.textContent = ++qty; else A.toast('Limit reached', `Only ${p.stock} in stock.`, 'info'); };
+  document.getElementById('minus').onclick = () => { if (qty > 1) q.textContent = --qty; };
+  document.getElementById('addBtn').onclick = () => { const r = A.addToCart(user.id, p.id, qty); r.ok ? (A.toast('Added to cart', `${qty} × ${p.name}`, 'ok'), A.sfx('add')) : A.toast('Could not add', r.error, 'err'); };
+  document.getElementById('buyBtn').onclick = () => { const r = A.addToCart(user.id, p.id, qty); if (r.ok) location.href = 'cart.html'; else A.toast('Could not add', r.error, 'err'); };
+  const rel = A.products().filter((x) => x.id !== p.id).sort((a, b) => (b.category === p.category) - (a.category === p.category)).slice(0, 4);
+  document.getElementById('related').innerHTML = rel.map((x, i) => A.card(x, i)).join('');
+  A.bindCards(document.getElementById('related'), user);
+});
+</script>
+</body>
+</html>

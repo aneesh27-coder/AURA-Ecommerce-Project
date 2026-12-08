@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shop — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="container" style="padding-top:36px">
+  <section class="glass" id="banner" style="padding:2.4rem;margin-bottom:2.2rem;display:flex;justify-content:space-between;align-items:center;gap:2rem;flex-wrap:wrap;background:linear-gradient(120deg,rgba(139,124,255,.22),rgba(255,122,182,.1) 55%,rgba(233,196,111,.14))">
+    <div>
+      <span class="eyebrow" id="greet"></span>
+      <h1 class="h-serif" style="font-size:clamp(1.9rem,4vw,3rem);margin:.5rem 0">Find something <em class="gold-text">extraordinary</em>.</h1>
+      <p class="muted">Free delivery on orders above ₹999 · Cash on delivery · 7-day returns</p>
+    </div>
+    <div class="hero-stats" style="margin:0" id="miniStats"></div>
+  </section>
+
+  <div class="toolbar">
+    <div class="search"><span id="sIco"></span><input id="q" type="search" placeholder="Search products, categories…" aria-label="Search products"></div>
+    <select id="sort" style="width:auto;min-width:190px" aria-label="Sort products">
+      <option value="featured">Sort: Featured</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option><option value="rating">Top Rated</option><option value="disc">Biggest Discount</option>
+    </select>
+  </div>
+  <div class="chips" id="chips" style="margin-bottom:1.8rem"></div>
+  <p class="muted" id="count" style="margin-bottom:1rem;font-size:.9rem"></p>
+  <div class="grid" id="grid"></div>
+</main>
+<div id="footer"></div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id);
+  const user = A.requireUser(); if (!user) return;
+  A.userNav('shop');
+  $('sIco').innerHTML = A.ICON.search;
+  const hr = new Date().getHours();
+  $('greet').textContent = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + ', ' + user.name.split(' ')[0];
+  const myOrders = A.orders().filter((o) => o.userId === user.id);
+  $('miniStats').innerHTML = `<div><b>${A.products().length}</b><span>Products</span></div><div><b>${A.cartCount(user.id)}</b><span>In your cart</span></div><div><b>${myOrders.length}</b><span>Your orders</span></div>`;
+
+  let cat = 'All';
+  const chips = $('chips');
+  chips.innerHTML = A.categories().map((c) => `<button class="chip ${c === 'All' ? 'active' : ''}" data-c="${A.esc(c)}">${A.esc(c)}</button>`).join('');
+  chips.addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; cat = b.dataset.c; chips.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === b)); render(); });
+
+  function render() {
+    const term = $('q').value.trim().toLowerCase();
+    let list = A.products().filter((p) => (cat === 'All' || p.category === cat) && (!term || (p.name + ' ' + p.category + ' ' + (p.desc || '')).toLowerCase().includes(term)));
+    const s = $('sort').value;
+    const disc = (p) => (p.mrp > p.price ? 1 - p.price / p.mrp : 0);
+    if (s === 'low') list.sort((a, b) => a.price - b.price); else if (s === 'high') list.sort((a, b) => b.price - a.price);
+    else if (s === 'rating') list.sort((a, b) => (b.rating || 0) - (a.rating || 0)); else if (s === 'disc') list.sort((a, b) => disc(b) - disc(a));
+    $('count').textContent = list.length + (list.length === 1 ? ' product' : ' products') + (cat !== 'All' ? ' in ' + cat : '');
+    $('grid').innerHTML = list.length ? list.map((p, i) => A.card(p, i)).join('') : `<div class="empty glass" style="grid-column:1/-1">${A.ICON.search}<h3 class="h-serif">No products found</h3><p>Try a different search or category.</p></div>`;
+    A.bindCards($('grid'), user);
+  }
+  $('q').addEventListener('input', render); $('sort').addEventListener('change', render);
+  render();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create account — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="auth">
+  <aside class="auth-art">
+    <a class="logo" href="index.html"><span class="mark">✦</span>AURA</a>
+    <div>
+      <span class="eyebrow">Join AURA</span>
+      <h2>Your next favourite thing is <em class="gold-text">waiting</em>.</h2>
+      <ul class="auth-perks"><li>Free delivery on orders above ₹999</li><li>Cash on delivery — pay when it arrives</li><li>Track every order in real time</li><li>Instant order notifications</li></ul>
+    </div>
+    <span class="muted" style="font-size:.85rem">© AURA Store</span>
+    <div class="orbit"></div><div class="orbit o2"></div>
+  </aside>
+
+  <div class="auth-form-wrap">
+    <form class="auth-card glass" id="regForm" novalidate>
+      <h1>Create account</h1>
+      <p class="sub">It takes less than a minute.</p>
+      <div class="alert err" id="alert" role="alert"></div>
+
+      <div class="field"><label for="name">Full name</label><input id="name" autocomplete="name" placeholder="e.g. Aarav Sharma"><div class="msg"></div></div>
+      <div class="row2">
+        <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"><div class="msg"></div></div>
+        <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10-digit mobile"><div class="msg"></div></div>
+      </div>
+      <div class="field"><label for="password">Password</label>
+        <div class="pw"><input id="password" type="password" autocomplete="new-password" placeholder="At least 6 characters"><button></button></div>
+        <div class="strength"><i id="bar"></i></div><div class="msg"></div></div>
+      <div class="field"><label for="confirm">Confirm password</label>
+        <div class="pw"><input id="confirm" type="password" autocomplete="new-password" placeholder="Re-enter password"><button></button></div><div class="msg"></div></div>
+
+      <button class="btn primary block" type="submit">Create my account</button>
+      <p class="auth-foot">Already have an account? <a href="login.html">Login</a></p>
+    </form>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id);
+  if (A.currentUser()) location.replace('dashboard.html');
+  A.pwToggle();
+  $('password').addEventListener('input', (e) => {
+    const v = e.target.value; let s = 0; if (v.length >= 6) s++; if (v.length >= 10) s++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++; if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
+    const b = $('bar'); b.style.width = (v ? Math.max(s, 1) * 25 : 0) + '%'; b.style.background = ['#fb7185', '#fb7185', '#fbbf24', '#4ade80', '#4ade80'][s];
+  });
+  $('phone').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
+
+  $('regForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = { name: $('name'), email: $('email'), phone: $('phone'), password: $('password'), confirm: $('confirm') };
+    let ok = true; const bad = (el, m) => { A.fieldErr(el, m); ok = false; };
+    Object.values(f).forEach((el) => A.fieldErr(el, ''));
+    if (f.name.value.trim().length < 2) bad(f.name, 'Please enter your full name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim())) bad(f.email, 'Enter a valid email address.');
+    if (!/^[6-9]\d{9}$/.test(f.phone.value)) bad(f.phone, 'Enter a valid 10-digit mobile number.');
+    if (f.password.value.length < 6) bad(f.password, 'Password must be at least 6 characters.');
+    if (f.confirm.value !== f.password.value || !f.confirm.value) bad(f.confirm, 'Passwords do not match.');
+    if (!ok) return;
+    const r = A.register({ name: f.name.value, email: f.email.value, phone: f.phone.value, password: f.password.value });
+    const al = $('alert');
+    if (!r.ok) { al.textContent = r.error; al.classList.add('show'); return; }
+    A.login(f.email.value, f.password.value);
+    A.toast('Account created', 'Welcome to AURA, ' + r.user.name.split(' ')[0] + '!', 'ok'); A.sfx('success');
+    setTimeout(() => (location.href = 'dashboard.html'), 900);
+  });
+});
+</script>
+</body>
+</html>

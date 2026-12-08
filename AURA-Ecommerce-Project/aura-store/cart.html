@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your Cart — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="container" style="padding-top:36px">
+  <div class="steps"><span class="step now"><i>1</i>Cart</span><span class="step-line"></span><span class="step"><i>2</i>Order details</span><span class="step-line"></span><span class="step"><i>3</i>Payment</span><span class="step-line"></span><span class="step"><i>4</i>Done</span></div>
+  <h1 class="page-title h-serif">Your cart</h1>
+  <p class="muted" id="sub" style="margin-bottom:1.6rem"></p>
+  <div id="content"></div>
+</main>
+<div id="footer"></div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, content = document.getElementById('content');
+  const user = A.requireUser(); if (!user) return;
+  A.userNav('cart');
+
+  function draw() {
+    const items = A.cartDetailed(user.id);
+    document.getElementById('sub').textContent = items.length ? `${items.reduce((s, i) => s + i.qty, 0)} item(s) ready for checkout` : '';
+    if (!items.length) {
+      content.innerHTML = `<div class="empty glass">${A.ICON.cart}<h2 class="h-serif">Your cart is empty</h2><p style="margin:.6rem 0 1.4rem">Looks like you haven't added anything yet.</p><a class="btn primary" href="dashboard.html">Start shopping</a></div>`; return;
+    }
+    const t = A.totals(items);
+    content.innerHTML = `<div class="two-col">
+      <div class="glass">${items.map((i) => `
+        <div class="cart-item">
+          <a href="product.html?id=${A.esc(i.id)}">${A.pimg(i)}</a>
+          <div><small class="muted">${A.esc(i.category)}</small><h4>${A.esc(i.name)}</h4><div class="price" style="font-size:1.15rem">${A.money(i.price)}</div><button class="remove" data-rm="${A.esc(i.id)}">Remove</button></div>
+          <div class="ci-end" style="text-align:right"><div class="qty"><button data-d="-1" data-id="${A.esc(i.id)}" aria-label="Decrease">−</button><span>${i.qty}</span><button data-d="1" data-id="${A.esc(i.id)}" aria-label="Increase">+</button></div><div class="price" style="font-size:1.15rem;margin-top:.6rem">${A.money(i.price * i.qty)}</div></div>
+        </div>`).join('')}</div>
+      <aside class="glass summary"><h3>Order summary</h3>
+        <div class="sum-row"><span>Subtotal</span><span>${A.money(t.subtotal)}</span></div>
+        <div class="sum-row"><span>Delivery</span><span>${t.shipping ? A.money(t.shipping) : '<b style="color:var(--ok);font-weight:500">FREE</b>'}</span></div>
+        ${t.shipping ? `<div class="sum-row" style="font-size:.8rem;color:var(--gold)">Add ${A.money(999 - t.subtotal)} more for free delivery</div>` : ''}
+        <div class="sum-row total"><span>Total</span><b>${A.money(t.total)}</b></div>
+        <a class="btn primary block" href="checkout.html" style="margin-top:1.2rem">Proceed to order details →</a>
+        <a class="btn ghost block" href="dashboard.html" style="margin-top:.7rem">Continue shopping</a>
+        <p class="muted" style="font-size:.8rem;text-align:center;margin-top:1rem">Pay with cash on delivery</p>
+      </aside></div>`;
+  }
+  content.addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-rm]'), d = e.target.closest('[data-d]');
+    if (rm) { A.saveCart(user.id, A.cart(user.id).filter((c) => c.id !== rm.dataset.rm)); A.toast('Removed', 'Item removed from your cart.', 'info'); draw(); }
+    if (d) {
+      const cart = A.cart(user.id), it = cart.find((c) => c.id === d.dataset.id), p = A.product(d.dataset.id), step = +d.dataset.d;
+      if (!it || !p) return; const n = it.qty + step;
+      if (n < 1) return; if (n > p.stock) { A.toast('Stock limit', `Only ${p.stock} available.`, 'info'); return; }
+      it.qty = n; A.saveCart(user.id, cart); draw();
+    }
+  });
+  draw();
+});
+</script>
+</body>
+</html>

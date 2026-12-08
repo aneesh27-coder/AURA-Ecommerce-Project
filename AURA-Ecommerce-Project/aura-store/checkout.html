@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order Details — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="container" style="padding-top:36px">
+  <div class="steps"><span class="step done"><i>✓</i>Cart</span><span class="step-line"></span><span class="step now"><i>2</i>Order details</span><span class="step-line"></span><span class="step"><i>3</i>Payment</span><span class="step-line"></span><span class="step"><i>4</i>Done</span></div>
+  <h1 class="page-title h-serif">Order details</h1>
+  <p class="muted" style="margin-bottom:1.6rem">Tell us where to deliver your order.</p>
+  <div class="two-col" id="wrap"></div>
+</main>
+<div id="footer"></div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id);
+  const user = A.requireUser(); if (!user) return;
+  A.userNav('cart');
+  const items = A.cartDetailed(user.id);
+  if (!items.length) { location.replace('cart.html'); return; }
+  const t = A.totals(items);
+  let saved = {}; try { saved = JSON.parse(sessionStorage.getItem('aura_checkout') || '{}'); } catch (e) { /* ignore */ }
+
+  $('wrap').innerHTML = `
+    <form class="glass" id="form" style="padding:2rem" novalidate>
+      <h3 class="h-serif" style="font-size:1.5rem;margin-bottom:1.3rem">Delivery information</h3>
+      <div class="row2">
+        <div class="field"><label for="name">Full name</label><input id="name" value="${A.esc(saved.name || user.name)}" autocomplete="name"><div class="msg"></div></div>
+        <div class="field"><label for="phone">Phone number</label><input id="phone" value="${A.esc(saved.phone || user.phone)}" inputmode="numeric" maxlength="10" autocomplete="tel"><div class="msg"></div></div>
+      </div>
+      <div class="field"><label for="email">Email</label><input id="email" value="${A.esc(user.email)}" readonly style="opacity:.7"></div>
+      <div class="field"><label for="line">Address (house no., street, area)</label><textarea id="line" placeholder="e.g. 221B, Residency Road, Near City Park" autocomplete="street-address">${A.esc(saved.line || '')}</textarea><div class="msg"></div></div>
+      <div class="row2">
+        <div class="field"><label for="city">City</label><input id="city" value="${A.esc(saved.city || '')}" placeholder="e.g. Chennai" autocomplete="address-level2"><div class="msg"></div></div>
+        <div class="field"><label for="pin">PIN code</label><input id="pin" value="${A.esc(saved.pin || '')}" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" autocomplete="postal-code"><div class="msg"></div></div>
+      </div>
+      <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:.6rem">
+        <a class="btn ghost" href="cart.html">← Back to cart</a>
+        <button class="btn primary" type="submit" style="flex:1">Continue to payment →</button>
+      </div>
+    </form>
+    <aside class="glass summary"><h3>Your items</h3>
+      ${items.map((i) => `<div class="o-item">${A.pimg(i)}<div><b style="font-weight:500;font-size:.92rem">${A.esc(i.name)}</b><br><small>Qty ${i.qty} × ${A.money(i.price)}</small></div><b>${A.money(i.price * i.qty)}</b></div>`).join('')}
+      <div style="height:1px;background:var(--line);margin:.8rem 0"></div>
+      <div class="sum-row"><span>Subtotal</span><span>${A.money(t.subtotal)}</span></div>
+      <div class="sum-row"><span>Delivery</span><span>${t.shipping ? A.money(t.shipping) : '<b style="color:var(--ok);font-weight:500">FREE</b>'}</span></div>
+      <div class="sum-row total"><span>Total</span><b>${A.money(t.total)}</b></div>
+    </aside>`;
+
+  $('phone').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
+  $('pin').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault(); let ok = true;
+    const f = ['name', 'phone', 'line', 'city', 'pin'].reduce((o, k) => ((o[k] = $(k)), o), {});
+    const bad = (el, m) => { A.fieldErr(el, m); ok = false; };
+    Object.values(f).forEach((el) => A.fieldErr(el, ''));
+    if (f.name.value.trim().length < 2) bad(f.name, 'Please enter the recipient name.');
+    if (!/^[6-9]\d{9}$/.test(f.phone.value)) bad(f.phone, 'Enter a valid 10-digit mobile number.');
+    if (f.line.value.trim().length < 8) bad(f.line, 'Please enter your complete address.');
+    if (f.city.value.trim().length < 2) bad(f.city, 'Please enter your city.');
+    if (!/^\d{6}$/.test(f.pin.value)) bad(f.pin, 'Enter a valid 6-digit PIN code.');
+    if (!ok) { A.toast('Check your details', 'Some fields need your attention.', 'err'); return; }
+    const data = { name: f.name.value.trim(), phone: f.phone.value, line: f.line.value.trim(), city: f.city.value.trim(), pin: f.pin.value };
+    try { sessionStorage.setItem('aura_checkout', JSON.stringify(data)); } catch (er) { /* ignore */ }
+    location.href = 'payment.html';
+  });
+});
+</script>
+</body>
+</html>

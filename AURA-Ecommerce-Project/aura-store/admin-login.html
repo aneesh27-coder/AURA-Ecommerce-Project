@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Login — AURA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="auth">
+  <aside class="auth-art">
+    <a class="logo" href="index.html"><span class="mark">✦</span>AURA</a>
+    <div>
+      <span class="eyebrow">Admin console</span>
+      <h2>Run your store with <em class="gold-text">clarity</em>.</h2>
+      <ul class="auth-perks"><li>Add and manage products</li><li>Track and update every order</li><li>Know your customers</li></ul>
+    </div>
+    <span class="muted" style="font-size:.85rem">Authorised personnel only</span>
+    <div class="orbit"></div><div class="orbit o2"></div>
+  </aside>
+
+  <div class="auth-form-wrap">
+    <form class="auth-card glass" id="form" novalidate>
+      <span class="badge gold" style="margin-bottom:1rem">ADMIN</span>
+      <h1>Admin login</h1>
+      <p class="sub">Sign in to the AURA management console.</p>
+      <div class="alert" id="alert" role="alert"></div>
+      <div class="field"><label for="email">Admin email</label><input id="email" type="email" autocomplete="username" placeholder="admin@aura.com"><div class="msg"></div></div>
+      <div class="field"><label for="password">Password</label><div class="pw"><input id="password" type="password" autocomplete="current-password" placeholder="Admin password"><button></button></div><div class="msg"></div></div>
+      <button class="btn primary block" type="submit">Login to console</button>
+      <p class="auth-foot"><a href="login.html">← Customer login</a></p>
+      <div class="hint"><b>Admin credentials</b> — email <code>admin@aura.com</code> · password <code>admin123</code><br><a href="#" id="fill" style="color:var(--gold);text-decoration:underline">Fill credentials</a></div>
+    </form>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura, $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), al = $('alert');
+  const s = A.session(); if (s && s.role === 'admin') location.replace('admin-dashboard.html');
+  if (q.get('out')) { al.className = 'alert show ok'; al.textContent = 'You have been logged out successfully.'; }
+  else if (q.get('need')) { al.className = 'alert show info'; al.textContent = 'Please log in as administrator to continue.'; }
+  A.pwToggle();
+  $('fill').onclick = (e) => { e.preventDefault(); $('email').value = A.ADMIN.email; $('password').value = A.ADMIN.password; };
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault(); const em = $('email'), pw = $('password'); let ok = true; A.fieldErr(em, ''); A.fieldErr(pw, '');
+    if (!em.value.trim()) { A.fieldErr(em, 'Please enter the admin email.'); ok = false; }
+    if (!pw.value) { A.fieldErr(pw, 'Please enter the password.'); ok = false; }
+    if (!ok) return;
+    const r = A.adminLogin(em.value, pw.value);
+    if (!r.ok) { al.className = 'alert show err'; al.textContent = r.error; return; }
+    A.toast('Welcome, Admin', 'Opening your dashboard…', 'ok'); A.sfx('success');
+    setTimeout(() => (location.href = 'admin-dashboard.html'), 700);
+  });
+});
+</script>
+</body>
+</html>

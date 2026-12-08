@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AURA — Objects of desire, delivered</title>
+<meta name="description" content="AURA is a premium online store for audio, wearables, fashion, photography and home essentials. Cash on delivery across India.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav"></div>
+
+<main>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="eyebrow">✦ New season · Curated collection</span>
+        <h1>Objects of <em class="gold-text">desire</em>,<br>delivered to your door.</h1>
+        <p class="lead">Discover handpicked audio, wearables, fashion and home essentials — beautifully designed, honestly priced, and delivered with cash on delivery.</p>
+        <div class="hero-cta" id="heroCta"></div>
+        <div class="hero-stats">
+          <div><b>12k+</b><span>Happy customers</span></div>
+          <div><b>4.8★</b><span>Average rating</span></div>
+          <div><b>48h</b><span>Fast delivery</span></div>
+        </div>
+      </div>
+      <div class="hero-art" id="heroArt"></div>
+    </div>
+    <div class="marquee"><div class="marquee-track" id="marquee"></div></div>
+  </section>
+
+  <section class="section" id="collection">
+    <div class="container">
+      <div class="reveal" style="display:flex;justify-content:space-between;align-items:end;gap:1rem;flex-wrap:wrap;margin-bottom:2rem">
+        <div><span class="eyebrow">Featured</span><h2 class="h-serif page-title" style="margin-top:.4rem">Trending right now</h2></div>
+        <a class="btn ghost" href="dashboard.html">Browse all products →</a>
+      </div>
+      <div class="grid" id="featured"></div>
+    </div>
+  </section>
+
+  <section class="section" id="why" style="padding-top:20px">
+    <div class="container">
+      <div class="reveal" style="text-align:center;margin-bottom:2.4rem"><span class="eyebrow">Why AURA</span><h2 class="h-serif page-title" style="margin-top:.4rem">Shopping, made effortless</h2></div>
+      <div class="features reveal" id="features"></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:10px">
+    <div class="container">
+      <div class="glass reveal" style="padding:3.2rem 2rem;text-align:center;background:linear-gradient(135deg,rgba(139,124,255,.18),rgba(255,122,182,.1),rgba(233,196,111,.12))">
+        <h2 class="h-serif" style="font-size:clamp(1.9rem,4vw,3rem);margin-bottom:.8rem">Ready to find something you'll love?</h2>
+        <p class="muted" style="max-width:520px;margin:0 auto 1.8rem">Create your free account in seconds and enjoy free delivery on every order above ₹999.</p>
+        <div class="hero-cta" style="justify-content:center" id="ctaBottom"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="footer"></div>
+
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const A = Aura; A.guestNav();
+  const s = A.session(); const loggedIn = s && s.role === 'user';
+  const cta = loggedIn
+    ? '<a class="btn primary" href="dashboard.html">Continue shopping</a>'
+    : '<a class="btn primary" href="register.html">Create account</a><a class="btn ghost" href="login.html">Login</a>';
+  document.getElementById('heroCta').innerHTML = cta + '<a class="btn ghost" href="admin-login.html">Admin portal</a>';
+  document.getElementById('ctaBottom').innerHTML = cta;
+
+  const ps = A.products();
+  const pick = ['p1', 'p2', 'p9'].map((id) => ps.find((p) => p.id === id)).filter(Boolean);
+  const cls = ['fc1', 'fc2', 'fc3'];
+  document.getElementById('heroArt').innerHTML = pick.map((p, i) =>
+    `<a href="${loggedIn ? 'product.html?id=' + A.esc(p.id) : 'login.html'}" class="float-card ${cls[i]}" data-depth="${(i + 1) * 8}">${A.pimg(p)}<span class="fc-tag">${A.esc(p.name.split(' ').slice(0, 2).join(' '))} · ${A.money(p.price)}</span></a>`).join('');
+  const hero = document.querySelector('.hero');
+  hero.addEventListener('mousemove', (e) => {
+    const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5;
+    document.querySelectorAll('.float-card').forEach((c) => { const d = +c.dataset.depth; c.style.transform = `translate(${-x * d * 2}px,${-y * d * 2}px)`; });
+  });
+
+  const words = ['Audio', 'Wearables', 'Fashion', 'Photography', 'Home & Living', 'Beauty', 'Electronics', 'Free delivery above ₹999', 'Cash on delivery'];
+  document.getElementById('marquee').innerHTML = [...words, ...words].map((w) => `<span>${w}</span>`).join('');
+
+  document.getElementById('featured').innerHTML = ps.slice(0, 8).map((p, i) => A.card(p, i)).join('');
+  // Guests must log in before adding to cart
+  document.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (loggedIn) { const r = A.addToCart(s.id, b.dataset.add, 1); r.ok ? (A.toast('Added to cart', r.product.name, 'ok'), A.sfx('add')) : A.toast('Could not add', r.error, 'err'); }
+    else { A.toast('Please log in', 'Login to add items to your cart.', 'info'); setTimeout(() => (location.href = 'login.html'), 900); }
+  }, true));
+  document.querySelectorAll('a[href^="product.html"]').forEach((a) => { if (!loggedIn) a.href = 'login.html'; });
+
+  const F = [['truck', 'Free fast delivery', 'Free shipping on every order above ₹999, delivered in 2–4 days.'], ['cash', 'Cash on delivery', 'Pay only when your order arrives at your doorstep. No card needed.'], ['refresh', 'Easy 7-day returns', 'Changed your mind? Return it hassle-free within seven days.'], ['shield', 'Genuine & secure', '100% authentic products with manufacturer warranty.']];
+  document.getElementById('features').innerHTML = F.map(([ic, t, d]) => `<div class="feature glass"><div class="fi">${A.ICON[ic]}</div><h4>${t}</h4><p>${d}</p></div>`).join('');
+  A.reveal();
+});
+</script>
+</body>
+</html>
